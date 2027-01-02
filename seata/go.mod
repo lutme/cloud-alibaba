@@ -16,7 +16,7 @@ require (
 	github.com/Workiva/go-datastructures v1.0.52 // indirect
 	github.com/alexliesenfeld/health v0.8.1 // indirect
 	github.com/antlr/antlr4/runtime/Go/antlr/v4 v4.0.0-20230305170008-8188dc5388df // indirect
-	github.com/apache/dubbo-getty v1.5.0 // indirect
+	github.com/apache/dubbo-getty v1.5.1-0.20261122055653-5f05b9f9f48f // indirect
 	github.com/apache/dubbo-go-hessian2 v1.11.4 // indirect
 	github.com/arana-db/parser v0.2.17 // indirect
 	github.com/beorn7/perks v1.0.1 // indirect

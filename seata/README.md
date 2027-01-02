@@ -98,6 +98,12 @@ The v2.2.0 high-level `GlobalReport` is a stub. The adapter uses the official tr
 
 ## Seata Raft
 
+The Seata module pins Apache Getty at `v1.5.1-0.20261122055653-5f05b9f9f48f`
+for the [connection state race fix](https://github.com/apache/dubbo-getty/commit/5ee73b0).
+With Getty 1.5.0, closing a session during an election can copy packet
+counters while a reader updates them. Keep the fix when overriding
+dependencies and rebuild the application after upgrading.
+
 Follow the [official Raft deployment guide](https://seata.apache.org/docs/ops/deploy-server-raft/) to provision three Seata servers with the same Raft group. The [order and stock services](https://github.com/gblgo/examples/tree/main/microservices/seata) each use their own `seata-cluster.yaml`. Keep a distinct `application-id` for each service, map both transaction groups to the same Raft group and point `gbl.cloud.seata.config` at this file.
 
 Seata Go v2.2.0 uses comma-separated TC metadata endpoints in `registry.raft.server-addr`. For Seata Server 2.6.0 use its HTTP metadata ports, normally the transaction ports. The Raft peer ports belong in the server configuration. Configure `registry.naming-server` with the NamingServer login endpoint and credentials for the metadata token. Mount a protected copy of the SDK file with the credentials filled in. Keep secrets out of source control.
@@ -126,6 +132,15 @@ Start each service with `gbl run . --gbl.profiles.active=cluster`. The SDK handl
 After an election each cached resource needs an affirmative RM registration response. A missing or negative reply keeps readiness false and blocks new global transactions, SQL branches, TCC attempts and Saga starts. Compensation and forward recovery remain available. GBL retries registration after one second, doubling the delay to a maximum of 30 seconds. A new election or shutdown cancels the pending retry. No business transaction is replayed.
 
 Boot readiness checks the SDK's metadata and resource registration state. It cannot prove quorum or the outcome of an interrupted transaction. Reconcile uncertain orders before retrying. Single-TC `file` mode still works. GBL rejects multiple static addresses for branch participants on this SDK version because phase-two replies can reach the wrong TC.
+
+In a three-node Seata Server 2.6.0 drill, the leader stopped after TCC
+Prepare and before the final decision. The new leader recovered the open
+transaction as `RollbackRetrying`. The caller received `ErrOutcome` even
+when it requested a commit, and the resource manager received Rollback.
+Keep the resource manager available for recovery. Record the business key
+and XID during the transaction and check the final state before retrying.
+This observation depends on when the leader stops. A commit may already
+have taken effect if the leader stopped after the decision.
 
 **Before starting clients**, verify that all three TCs report the same term, leader and set of metadata endpoints. On cold start a leader can be visible before the followers. In a reproduced early shutdown, Seata Go v2.2.0 continued polling the stopped leader because the initial snapshot contained only its address. The [local PowerShell check](https://github.com/gblgo/examples/blob/main/microservices/seata/verify-raft.ps1) reads the official metadata API before client startup. For remote deployments check the same conditions via your authenticated control plane.
 
