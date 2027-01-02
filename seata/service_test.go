@@ -22,6 +22,25 @@ import (
 
 type brokenSubscription struct{}
 
+func TestSagaRecoveryRequiresEngineAndXID(t *testing.T) {
+	old := active.Swap(nil)
+	defer active.Store(old)
+	if _, err := CompensateSaga("order", nil); !errors.Is(err, ErrUnavailable) {
+		t.Fatal(err)
+	}
+	if _, err := ForwardSaga("order", nil); !errors.Is(err, ErrUnavailable) {
+		t.Fatal(err)
+	}
+	report := new(reportingTemplate)
+	state := new(reportState)
+	ctx := context.WithValue(t.Context(), reportKey{}, state)
+	for _, tx := range []*tm.GlobalTransaction{nil, {}} {
+		if err := report.ReportTransaction(ctx, tx); !errors.Is(err, ErrMissingXId) || state.attempted.Load() {
+			t.Fatal("invalid XID must fail before RPC", err)
+		}
+	}
+}
+
 func (brokenSubscription) Unsubscribe() { panic("SDK failure") }
 
 func TestCloseAfterRegistryFailure(t *testing.T) {
